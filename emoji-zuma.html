@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1f">
+<title>Emoji Zuma</title>
+<style>
+  /* ============= RESET ============= */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #0a0e1f;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ============= LAYOUT ============= */
+  #container {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    background:
+      radial-gradient(ellipse at 30% 10%, rgba(80, 50, 180, 0.35), transparent 55%),
+      radial-gradient(ellipse at 70% 90%, rgba(180, 50, 120, 0.25), transparent 55%),
+      #0a0e1f;
+  }
+  #canvasWrap {
+    position: relative;
+    width: min(100vw, calc(100vh * 900 / 680));
+    height: min(100vh, calc(100vw * 680 / 900));
+    aspect-ratio: 900 / 680;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0d1330 0%, #160d3a 50%, #0d1330 100%);
+    box-shadow:
+      0 0 80px rgba(120, 80, 240, 0.35),
+      0 30px 60px rgba(0, 0, 0, 0.6),
+      inset 0 0 0 1px rgba(150, 120, 255, 0.15);
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  /* ============= HUD ============= */
+  #hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-card {
+    background: rgba(16, 12, 40, 0.7);
+    border: 1px solid rgba(150, 120, 255, 0.35);
+    border-radius: 12px;
+    padding: 10px 16px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 24px rgba(120, 80, 240, 0.25);
+  }
+  #score {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-shadow: 0 0 10px rgba(150, 120, 255, 0.7);
+  }
+  #combo {
+    margin-top: 4px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffd166;
+    text-shadow: 0 0 14px rgba(255, 209, 102, 0.9);
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  #combo.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .right-controls {
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .icon-btn {
+    background: rgba(16, 12, 40, 0.75);
+    border: 1px solid rgba(150, 120, 255, 0.35);
+    color: #fff;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 18px rgba(120, 80, 240, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.12s, background 0.12s;
+  }
+  .icon-btn:hover { background: rgba(40, 30, 90, 0.85); transform: translateY(-1px); }
+  .icon-btn:active { transform: translateY(0); }
+
+  /* ============= OVERLAYS ============= */
+  .overlay[hidden] { display: none !important; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(20, 14, 50, 0.85), rgba(8, 6, 24, 0.95));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    border-radius: 14px;
+    text-align: center;
+    padding: 20px;
+    animation: fadeIn 0.3s ease-out;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .overlay h1 {
+    font-size: clamp(40px, 8vw, 64px);
+    font-weight: 800;
+    background: linear-gradient(120deg, #ff8866 0%, #ffcc44 25%, #66ddff 65%, #cc88ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 50px rgba(150, 120, 255, 0.5);
+    margin-bottom: 8px;
+    letter-spacing: -1.5px;
+    line-height: 1;
+  }
+  .overlay p {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.72);
+    margin-bottom: 24px;
+    max-width: 380px;
+    line-height: 1.55;
+  }
+  .overlay .score-display {
+    font-size: 36px;
+    color: #ffd166;
+    text-shadow: 0 0 24px rgba(255, 209, 102, 0.8);
+    margin-bottom: 24px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+  .overlay button {
+    background: linear-gradient(135deg, #6644cc 0%, #aa44ff 100%);
+    color: #fff;
+    border: none;
+    padding: 14px 40px;
+    font-size: 17px;
+    font-weight: 700;
+    border-radius: 32px;
+    cursor: pointer;
+    box-shadow:
+      0 0 36px rgba(170, 68, 255, 0.55),
+      0 8px 20px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.15s, box-shadow 0.15s;
+    letter-spacing: 0.8px;
+    pointer-events: auto;
+  }
+  .overlay button:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 0 48px rgba(170, 68, 255, 0.75),
+      0 14px 26px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  .overlay button:active { transform: translateY(0); }
+  .controls-hint {
+    margin-top: 22px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.42);
+    letter-spacing: 0.3px;
+  }
+  .emoji-row {
+    font-size: 36px;
+    letter-spacing: 10px;
+    margin-bottom: 18px;
+    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.25));
+  }
+  .stat-row {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 18px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 13px;
+  }
+  .stat-row .v {
+    display: block;
+    font-size: 22px;
+    color: #fff;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+<div id="container">
+  <div id="canvasWrap">
+    <canvas id="game" width="900" height="680"></canvas>
+
+    <div id="hud">
+      <div class="hud-card">
+        <div id="score">Score: 0</div>
+        <div id="combo"></div>
+      </div>
+      <div class="right-controls">
+        <button class="icon-btn" id="muteBtn" aria-label="Mute" title="Mute (M)">🔊</button>
+        <button class="icon-btn" id="pauseBtn" aria-label="Pause" title="Pause (Space)">⏸</button>
+      </div>
+    </div>
+
+    <div id="startScreen" class="overlay">
+      <div class="emoji-row">🍎 🍌 🍇 🍒 🥝 🍉</div>
+      <h1>Emoji Zuma</h1>
+      <p>Match 3 or more identical emojis in a row to clear them. Don't let the chain reach the skull!</p>
+      <button id="startBtn">PLAY</button>
+      <div class="controls-hint">Aim with mouse · Click to shoot · Space to pause</div>
+    </div>
+
+    <div id="pauseScreen" class="overlay" hidden>
+      <h1>Paused</h1>
+      <button id="resumeBtn">RESUME</button>
+      <div class="controls-hint">Press Space to resume</div>
+    </div>
+
+    <div id="gameOverScreen" class="overlay" hidden>
+      <h1>Game Over</h1>
+      <div class="stat-row">
+        <div>SCORE<span class="v" id="finalScore">0</span></div>
+        <div>BEST<span class="v" id="bestScore">0</span></div>
+      </div>
+      <button id="restartBtn">PLAY AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================
+// CONSTANTS
+// ============================================================
+const CANVAS_W = 900;
+const CANVAS_H = 680;
+const BALL_RADIUS = 18;
+const SPACING = 36;                     // distance between adjacent balls along path
+const PROJECTILE_SPEED = 14;            // pixels per frame at 60fps
+const SHOOTER_X = CANVAS_W / 2;
+const SHOOTER_Y = 600;
+const EMOJIS = ['🍎', '🍌', '🍇', '🍒', '🥝', '🍉'];
+const EMOJI_COLORS = {
+  '🍎': '#ff4d6d',
+  '🍌': '#ffd60a',
+  '🍇': '#9d4edd',
+  '🍒': '#c1121f',
+  '🥝': '#80b918',
+  '🍉': '#ff6b6b'
+};
+const BASE_SPEED = 0.42;                // initial chain speed
+const MAX_SPEED = 1.55;                 // cap
+const SPAWN_INTERVAL_BASE = 28;         // frames between spawns at start
+const CATCH_UP_MULT = 9;                // how much faster balls move to fill a gap
+const SHOT_COOLDOWN = 7;                // frames between shots
+
+// Hand-picked control points for a smooth snaking path across the canvas.
+const PATH_POINTS = [
+  { x: -40,  y: 90  },
+  { x: 80,   y: 78  },
+  { x: 260,  y: 110 },
+  { x: 440,  y: 78  },
+  { x: 620,  y: 110 },
+  { x: 800,  y: 80  },
+  { x: 870,  y: 200 },
+  { x: 760,  y: 290 },
+  { x: 580,  y: 268 },
+  { x: 400,  y: 300 },
+  { x: 220,  y: 268 },
+  { x: 70,   y: 320 },
+  { x: 100,  y: 460 },
+  { x: 280,  y: 482 },
+  { x: 460,  y: 450 },
+  { x: 640,  y: 482 },
+  { x: 760,  y: 540 }
+];
+
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = true;
+
+// ============================================================
+// MUTABLE GAME STATE
+// ============================================================
+let state = 'start';       // 'start' | 'playing' | 'paused' | 'gameover'
+let chain = [];            // [{ emoji, dist, scale, connectCheck }]
+let projectiles = [];      // [{ x, y, vx, vy, emoji, trail }]
+let particles = [];        // [{ type, x, y, vx, vy, ... }]
+let floaters = [];         // [{ x, y, vy, text, life, color, size }]
+let scheduledChecks = [];  // queue of indices to re-check after collapse
+let score = 0;
+let bestScore = 0;
+let combo = 0;
+let displayCombo = 0;
+let comboTimer = 0;
+let speed = BASE_SPEED;
+let spawnTimer = 0;
+let currentEmoji = null;
+let nextEmoji = null;
+let mouseX = SHOOTER_X;
+let mouseY = SHOOTER_Y - 120;
+let shooterAngle = -Math.PI / 2;
+let dangerPulse = 0;
+let shotCooldown = 0;
+let gameTime = 0;
+let path;                  // built once at init
+let shakeTime = 0;
+let shakeStrength = 0;
+
+try { bestScore = parseInt(localStorage.getItem('emojiZumaBest') || '0', 10) || 0; } catch (e) {}
+
+// ============================================================
+// AUDIO (Web Audio API — no external samples)
+// ============================================================
+let audioCtx = null;
+let muted = false;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (e) { /* no audio */ }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, duration, type = 'sine', vol = 0.08, glide = 0) {
+  if (!audioCtx || muted) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (glide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + glide), t0 + duration);
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.02);
+}
+function playShoot()  { playTone(720, 0.06, 'triangle', 0.05, -200); }
+function playStick()  { playTone(280, 0.07, 'sine', 0.05); }
+function playPop(c)   {
+  const f = 380 + Math.min(c, 8) * 95;
+  playTone(f,        0.13, 'square', 0.07);
+  setTimeout(() => playTone(f * 1.5, 0.09, 'square', 0.05), 45);
+}
+function playClick()  { playTone(180, 0.04, 'sine', 0.05); }
+function playOver() {
+  playTone(220, 0.4, 'sawtooth', 0.08);
+  setTimeout(() => playTone(160, 0.4, 'sawtooth', 0.08), 180);
+  setTimeout(() => playTone(110, 0.7, 'sawtooth', 0.09), 360);
+}
+
+// ============================================================
+// PATH BUILDING — Catmull-Rom interpolation, then resample
+// ============================================================
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return {
+    x: 0.5 * ((2 * p1.x) +
+              (-p0.x + p2.x) * t +
+              (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+              (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    y: 0.5 * ((2 * p1.y) +
+              (-p0.y + p2.y) * t +
+              (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+              (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+  };
+}
+
+function buildPath(controls) {
+  // Pad endpoints so Catmull-Rom hits the first and last control points.
+  const ext = [controls[0], ...controls, controls[controls.length - 1]];
+  const raw = [];
+  for (let s = 0; s < ext.length - 3; s++) {
+    const steps = 80;
+    for (let i = 0; i < steps; i++) {
+      raw.push(catmullRom(ext[s], ext[s + 1], ext[s + 2], ext[s + 3], i / steps));
+    }
+  }
+  raw.push(catmullRom(ext[ext.length - 4], ext[ext.length - 3], ext[ext.length - 2], ext[ext.length - 1], 1));
+
+  // Compute cumulative arc length and store per-sample angle.
+  const samples = [{ x: raw[0].x, y: raw[0].y, dist: 0 }];
+  let total = 0;
+  for (let i = 1; i < raw.length; i++) {
+    const dx = raw[i].x - raw[i - 1].x;
+    const dy = raw[i].y - raw[i - 1].y;
+    total += Math.hypot(dx, dy);
+    samples.push({ x: raw[i].x, y: raw[i].y, dist: total });
+  }
+  for (let i = 0; i < samples.length; i++) {
+    const a = samples[Math.max(0, i - 1)];
+    const b = samples[Math.min(samples.length - 1, i + 1)];
+    samples[i].angle = Math.atan2(b.y - a.y, b.x - a.x);
+  }
+  return { samples, totalDist: total };
+}
+
+// Returns world-space {x, y, angle} for a given distance along the path.
+// Uses binary search over precomputed samples (~O(log n) per call).
+function getPosOnPath(d) {
+  const s = path.samples;
+  if (d <= 0) return { x: s[0].x, y: s[0].y, angle: s[0].angle };
+  if (d >= path.totalDist) {
+    const last = s[s.length - 1];
+    return { x: last.x, y: last.y, angle: last.angle };
+  }
+  let lo = 0, hi = s.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (s[mid].dist <= d) lo = mid; else hi = mid;
+  }
+  const a = s[lo], b = s[hi];
+  const t = (d - a.dist) / (b.dist - a.dist || 1);
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    angle: a.angle + (b.angle - a.angle) * t
+  };
+}
+
+// ============================================================
+// CHAIN MANAGEMENT
+// chain[0] is the BACK of the chain (smallest dist).
+// chain[length-1] is the FRONT/HEAD (largest dist, closest to skull).
+// ============================================================
+function spawnBall() {
+  // Only spawn at the back if there's room (back ball cleared SPACING).
+  if (chain.length > 0 && chain[0].dist < SPACING) return;
+  const emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+  chain.unshift({ emoji, dist: 0, scale: 0.35, connectCheck: false });
+}
+
+// Front ball moves at "speed". Behind balls move at "speed" while touching;
+// when there's a gap (after a removal), they catch up at CATCH_UP_MULT * speed.
+function moveChain(dt) {
+  if (chain.length === 0) return;
+  const front = chain[chain.length - 1];
+  front.dist += speed * dt;
+  if (front.scale < 1) front.scale = Math.min(1, front.scale + 0.06 * dt);
+
+  for (let i = chain.length - 2; i >= 0; i--) {
+    const ball = chain[i];
+    const inFront = chain[i + 1];
+    const target = inFront.dist - SPACING;
+    const wasGap = ball.dist < target - 0.5;
+    if (wasGap) {
+      ball.dist = Math.min(ball.dist + speed * CATCH_UP_MULT * dt, target);
+    } else {
+      ball.dist = target;
+    }
+    if (ball.connectCheck && ball.dist >= target - 0.01) {
+      ball.connectCheck = false;
+      scheduledChecks.push(i);
+    }
+    if (ball.scale < 1) ball.scale = Math.min(1, ball.scale + 0.06 * dt);
+  }
+}
+
+function processScheduledChecks() {
+  while (scheduledChecks.length > 0) {
+    const idx = scheduledChecks.shift();
+    if (idx >= 0 && idx < chain.length) checkMatches(idx);
+  }
+}
+
+// ============================================================
+// MATCH DETECTION
+// Scans outward from `idx` to find a run of identical emojis;
+// removes them if length >= 3; sets up cascade checks for the
+// newly-adjacent balls (chain reactions).
+// ============================================================
+function checkMatches(idx) {
+  if (idx < 0 || idx >= chain.length) return false;
+  const emoji = chain[idx].emoji;
+  let lo = idx, hi = idx;
+  while (lo > 0 && chain[lo - 1].emoji === emoji) lo--;
+  while (hi < chain.length - 1 && chain[hi + 1].emoji === emoji) hi++;
+  const count = hi - lo + 1;
+  if (count < 3) return false;
+
+  const removed = chain.splice(lo, count);
+  combo++;
+  const points = count * 10 * combo;
+  score += points;
+
+  // Visual & audio feedback
+  const center = removed[Math.floor(removed.length / 2)];
+  const cpos = getPosOnPath(center.dist);
+  removed.forEach(b => {
+    const p = getPosOnPath(b.dist);
+    spawnParticles(p.x, p.y, b.emoji);
+  });
+  floaters.push({
+    x: cpos.x, y: cpos.y - 6, vy: -0.85, life: 1,
+    text: `+${points}`,
+    color: combo > 1 ? '#ffd166' : '#ffffff',
+    size: 18 + Math.min(combo, 6) * 2
+  });
+  if (combo >= 2) {
+    floaters.push({
+      x: cpos.x, y: cpos.y + 18, vy: -0.55, life: 1.2,
+      text: `${combo}× COMBO!`,
+      color: '#ff77cc',
+      size: 20
+    });
+    shakeTime = 12;
+    shakeStrength = Math.min(8, 3 + combo);
+  }
+  playPop(combo);
+  displayCombo = combo;
+  comboTimer = 110;
+
+  // After splice: chain[lo-1] (if exists) is now adjacent (with gap) to chain[lo].
+  // If they share an emoji, mark the back ball so a chain reaction triggers
+  // when the gap closes.
+  if (lo > 0 && lo < chain.length && chain[lo - 1].emoji === chain[lo].emoji) {
+    chain[lo - 1].connectCheck = true;
+  }
+  updateHUD();
+  return true;
+}
+
+// ============================================================
+// PROJECTILE COLLISION & INSERTION
+// Decides whether the projectile lands in front of or behind the
+// nearest ball based on the dot product with the path tangent.
+// ============================================================
+function tryInsertProjectile(proj) {
+  let nearest = -1, nearestDist = Infinity;
+  for (let i = 0; i < chain.length; i++) {
+    const pos = getPosOnPath(chain[i].dist);
+    const d = Math.hypot(pos.x - proj.x, pos.y - proj.y);
+    if (d < nearestDist) { nearestDist = d; nearest = i; }
+  }
+  if (nearest === -1 || nearestDist > BALL_RADIUS * 2.2) return false;
+
+  const ballPos = getPosOnPath(chain[nearest].dist);
+  const dot = (proj.x - ballPos.x) * Math.cos(ballPos.angle) +
+              (proj.y - ballPos.y) * Math.sin(ballPos.angle);
+  const insertIdx = dot > 0 ? nearest + 1 : nearest;
+
+  let newDist;
+  if (insertIdx === 0) {
+    newDist = chain[0].dist - SPACING;
+  } else if (insertIdx === chain.length) {
+    newDist = chain[chain.length - 1].dist + SPACING;
+  } else {
+    newDist = (chain[insertIdx - 1].dist + chain[insertIdx].dist) / 2;
+  }
+
+  chain.splice(insertIdx, 0, {
+    emoji: proj.emoji, dist: newDist, scale: 0.45, connectCheck: false
+  });
+
+  // Resolve overlaps caused by insertion: push the back portion further
+  // back, push the front portion further forward, in both cases by exactly
+  // enough to restore SPACING between every adjacent pair.
+  for (let i = insertIdx - 1; i >= 0; i--) {
+    if (chain[i].dist > chain[i + 1].dist - SPACING) {
+      chain[i].dist = chain[i + 1].dist - SPACING;
+    }
+  }
+  for (let i = insertIdx + 1; i < chain.length; i++) {
+    if (chain[i].dist < chain[i - 1].dist + SPACING) {
+      chain[i].dist = chain[i - 1].dist + SPACING;
+    }
+  }
+
+  combo = 0;
+  const matched = checkMatches(insertIdx);
+  if (!matched) playStick();
+  return true;
+}
+
+// ============================================================
+// PROJECTILES (player shots)
+// ============================================================
+function shootProjectile() {
+  if (shotCooldown > 0 || !currentEmoji) return;
+  shotCooldown = SHOT_COOLDOWN;
+  const dx = mouseX - SHOOTER_X;
+  const dy = mouseY - SHOOTER_Y;
+  const len = Math.hypot(dx, dy) || 1;
+  // Don't allow shooting straight down or backward
+  if (dy > -10) {
+    // Angle is too low — clamp to slightly upward
+    const ang = Math.atan2(dy, dx);
+    const clampedAng = Math.max(-Math.PI + 0.1, Math.min(-0.1, ang));
+    projectiles.push({
+      x: SHOOTER_X + Math.cos(clampedAng) * 26,
+      y: SHOOTER_Y + Math.sin(clampedAng) * 26,
+      vx: Math.cos(clampedAng) * PROJECTILE_SPEED,
+      vy: Math.sin(clampedAng) * PROJECTILE_SPEED,
+      emoji: currentEmoji,
+      trail: []
+    });
+  } else {
+    projectiles.push({
+      x: SHOOTER_X + (dx / len) * 26,
+      y: SHOOTER_Y + (dy / len) * 26,
+      vx: (dx / len) * PROJECTILE_SPEED,
+      vy: (dy / len) * PROJECTILE_SPEED,
+      emoji: currentEmoji,
+      trail: []
+    });
+  }
+  currentEmoji = nextEmoji;
+  nextEmoji = randomShooterEmoji();
+  playShoot();
+}
+
+// Bias the shooter pool toward emojis currently present in the chain
+// (otherwise late-game with only 2 colors left is impossible to clear).
+function randomShooterEmoji() {
+  const present = Array.from(new Set(chain.map(b => b.emoji)));
+  const pool = present.length > 0 ? present : EMOJIS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function updateProjectiles(dt) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.trail.push({ x: p.x, y: p.y });
+    if (p.trail.length > 9) p.trail.shift();
+
+    // Check collision against every ball in the chain.
+    let hit = false;
+    for (let j = 0; j < chain.length; j++) {
+      const bp = getPosOnPath(chain[j].dist);
+      if (Math.hypot(bp.x - p.x, bp.y - p.y) < BALL_RADIUS * 1.7) {
+        tryInsertProjectile(p);
+        projectiles.splice(i, 1);
+        hit = true;
+        break;
+      }
+    }
+    if (hit) continue;
+
+    // Off-screen — discard and reset combo (a missed shot breaks the streak).
+    if (p.x < -40 || p.x > CANVAS_W + 40 || p.y < -40 || p.y > CANVAS_H + 40) {
+      projectiles.splice(i, 1);
+      combo = 0;
+    }
+  }
+}
+
+// ============================================================
+// PARTICLES
+// ============================================================
+function spawnParticles(x, y, emoji) {
+  const color = EMOJI_COLORS[emoji] || '#ffffff';
+  // Spinning emoji shards
+  for (let i = 0; i < 5; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2 + Math.random() * 4.5;
+    particles.push({
+      type: 'emoji', x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 1.2,
+      emoji, life: 1,
+      size: 14 + Math.random() * 10,
+      rotation: Math.random() * Math.PI * 2,
+      vrotation: (Math.random() - 0.5) * 0.4
+    });
+  }
+  // Color sparks
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 1 + Math.random() * 5.5;
+    particles.push({
+      type: 'spark', x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 0.6,
+      color, life: 1,
+      size: 1.5 + Math.random() * 3
+    });
+  }
+  // Shockwave ring
+  particles.push({
+    type: 'ring', x, y, life: 1, color, size: 4
+  });
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    if (p.type === 'ring') {
+      p.size += 2 * dt;
+      p.life -= 0.05 * dt;
+    } else {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 0.18 * dt;
+      p.vx *= Math.pow(0.99, dt);
+      p.life -= 0.02 * dt;
+      if (p.rotation !== undefined) p.rotation += p.vrotation * dt;
+    }
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    f.y += f.vy * dt;
+    f.vy *= Math.pow(0.98, dt);
+    f.life -= 0.012 * dt;
+    if (f.life <= 0) floaters.splice(i, 1);
+  }
+}
+
+// ============================================================
+// MAIN UPDATE
+// ============================================================
+function update(dt) {
+  if (shotCooldown > 0) shotCooldown -= dt;
+
+  // Difficulty: speed scales with score and elapsed time.
+  speed = Math.min(MAX_SPEED, BASE_SPEED + score / 9000 + (gameTime / 4200) * 0.35);
+
+  // Chain spawning — interval shrinks slightly as score grows.
+  if (chain.length === 0 || chain[0].dist >= SPACING) {
+    spawnTimer += dt;
+    const interval = Math.max(13, SPAWN_INTERVAL_BASE - score / 600);
+    if (spawnTimer >= interval) {
+      spawnTimer = 0;
+      spawnBall();
+    }
+  }
+
+  moveChain(dt);
+  processScheduledChecks();
+  updateProjectiles(dt);
+  updateParticles(dt);
+
+  // Smoothly rotate shooter toward mouse.
+  const targetAngle = Math.atan2(mouseY - SHOOTER_Y, mouseX - SHOOTER_X);
+  let diff = targetAngle - shooterAngle;
+  while (diff >  Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  shooterAngle += diff * 0.28 * dt;
+
+  dangerPulse += 0.05 * dt;
+  if (comboTimer > 0) comboTimer -= dt;
+  if (shakeTime > 0) shakeTime -= dt;
+
+  // Game over: chain head reaches end of path.
+  if (chain.length > 0 && chain[chain.length - 1].dist >= path.totalDist) {
+    endGame();
+  }
+
+  gameTime += dt;
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function render() {
+  // Optional screen shake on big combos
+  let sx = 0, sy = 0;
+  if (shakeTime > 0) {
+    sx = (Math.random() - 0.5) * shakeStrength;
+    sy = (Math.random() - 0.5) * shakeStrength;
+  }
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  drawBackground();
+  drawPath();
+  drawChain();
+  drawProjectiles();
+  drawShooter();
+  drawParticles();
+  drawFloaters();
+  drawBottomHud();
+
+  ctx.restore();
+}
+
+function drawBackground() {
+  ctx.fillStyle = '#0d1330';
+  ctx.fillRect(-20, -20, CANVAS_W + 40, CANVAS_H + 40);
+
+  // Subtle starfield using deterministic positions
+  ctx.save();
+  ctx.fillStyle = 'rgba(180, 160, 255, 0.35)';
+  for (let i = 0; i < 60; i++) {
+    const x = (i * 137.5) % CANVAS_W;
+    const y = (i * 71.3) % CANVAS_H;
+    const r = ((i * 13) % 3) * 0.6 + 0.5;
+    const tw = 0.5 + 0.5 * Math.sin(gameTime * 0.04 + i);
+    ctx.globalAlpha = 0.2 + tw * 0.4;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // Faint grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(80, 60, 160, 0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < CANVAS_W; x += 45) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CANVAS_H); ctx.stroke();
+  }
+  for (let y = 0; y < CANVAS_H; y += 45) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CANVAS_W, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPath() {
+  const samples = path.samples;
+  ctx.save();
+  // Outer glow
+  ctx.strokeStyle = 'rgba(120, 80, 240, 0.12)';
+  ctx.lineWidth = SPACING + 22;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(samples[0].x, samples[0].y);
+  for (let i = 4; i < samples.length; i += 4) ctx.lineTo(samples[i].x, samples[i].y);
+  ctx.stroke();
+  // Inner channel
+  ctx.strokeStyle = 'rgba(15, 10, 40, 0.85)';
+  ctx.lineWidth = SPACING + 8;
+  ctx.stroke();
+  // Centerline dashed
+  ctx.strokeStyle = 'rgba(170, 140, 255, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 8]);
+  ctx.lineDashOffset = -gameTime * 0.5;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // End-of-path danger zone (skull)
+  const end = samples[samples.length - 1];
+  const pulse = 0.5 + 0.5 * Math.sin(dangerPulse);
+  const dangerSize = 38 + pulse * 8;
+  ctx.save();
+  ctx.shadowColor = `rgba(255, 60, 60, ${0.55 + pulse * 0.3})`;
+  ctx.shadowBlur = 32;
+  ctx.fillStyle = `rgba(255, 60, 60, ${0.22 + pulse * 0.15})`;
+  ctx.beginPath();
+  ctx.arc(end.x, end.y, dangerSize, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.font = '34px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('💀', end.x, end.y);
+
+  // Start indicator
+  const start = samples[0];
+  ctx.save();
+  ctx.strokeStyle = `rgba(100, 220, 255, ${0.35 + pulse * 0.15})`;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.arc(start.x + 24, start.y, BALL_RADIUS + 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawChain() {
+  for (let i = 0; i < chain.length; i++) {
+    const ball = chain[i];
+    const pos = getPosOnPath(ball.dist);
+    drawEmojiBall(pos.x, pos.y, ball.emoji, ball.scale);
+  }
+}
+
+// Cache crisp emoji glyphs to off-screen canvases. We render emojis to
+// a high-DPI off-screen canvas once per (emoji, scale) pair and then
+// draw that bitmap into the main canvas — this avoids the blurry "blob"
+// look that comes from applying canvas shadows directly to color-emoji
+// text and gives consistent results across platforms.
+const EMOJI_CACHE = new Map();
+const EMOJI_FONT_STACK =
+  '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","EmojiOne Color","Twemoji Mozilla",sans-serif';
+
+function getEmojiBitmap(emoji, sizePx) {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const key = emoji + '|' + sizePx + '|' + dpr.toFixed(2);
+  let bmp = EMOJI_CACHE.get(key);
+  if (bmp) return bmp;
+  const padding = Math.ceil(sizePx * 0.25);
+  const dim = sizePx + padding * 2;
+  const off = document.createElement('canvas');
+  off.width = Math.ceil(dim * dpr);
+  off.height = Math.ceil(dim * dpr);
+  const octx = off.getContext('2d');
+  octx.scale(dpr, dpr);
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+  // Crisp render at the exact target size — no shadow, no scaling later.
+  octx.font = `${sizePx}px ${EMOJI_FONT_STACK}`;
+  octx.fillText(emoji, dim / 2, dim / 2 + sizePx * 0.04);
+  bmp = { canvas: off, dim };
+  EMOJI_CACHE.set(key, bmp);
+  return bmp;
+}
+
+function drawEmojiBall(x, y, emoji, scale = 1) {
+  const color = EMOJI_COLORS[emoji] || '#ffffff';
+  const drawSize = Math.round(BALL_RADIUS * 2 * scale);
+  if (drawSize < 4) return;
+
+  // Soft colored aura BEHIND the emoji (separate layer — keeps glyph crisp).
+  const auraR = (BALL_RADIUS + 10) * scale;
+  const aura = ctx.createRadialGradient(x, y, 0, x, y, auraR);
+  aura.addColorStop(0,    hexAlpha(color, 0.45));
+  aura.addColorStop(0.55, hexAlpha(color, 0.18));
+  aura.addColorStop(1,    hexAlpha(color, 0));
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(x, y, auraR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp native emoji from the cached bitmap.
+  const bmp = getEmojiBitmap(emoji, drawSize);
+  ctx.drawImage(bmp.canvas, x - bmp.dim / 2, y - bmp.dim / 2, bmp.dim, bmp.dim);
+}
+
+function drawShooter() {
+  // Aim guide line
+  ctx.save();
+  const len = 110;
+  const aimX = SHOOTER_X + Math.cos(shooterAngle) * len;
+  const aimY = SHOOTER_Y + Math.sin(shooterAngle) * len;
+  const aimGrad = ctx.createLinearGradient(SHOOTER_X, SHOOTER_Y, aimX, aimY);
+  aimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+  aimGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.strokeStyle = aimGrad;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 8]);
+  ctx.beginPath();
+  ctx.moveTo(SHOOTER_X, SHOOTER_Y);
+  ctx.lineTo(aimX, aimY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Base ring
+  ctx.save();
+  ctx.shadowColor = 'rgba(120, 80, 240, 0.6)';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = 'rgba(20, 16, 50, 0.92)';
+  ctx.beginPath();
+  ctx.arc(SHOOTER_X, SHOOTER_Y, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(170, 120, 255, 0.7)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(SHOOTER_X, SHOOTER_Y, 38, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Barrel rotates with aim
+  ctx.save();
+  ctx.translate(SHOOTER_X, SHOOTER_Y);
+  ctx.rotate(shooterAngle + Math.PI / 2);
+  // Body
+  ctx.fillStyle = 'rgba(80, 60, 180, 0.9)';
+  roundedRect(ctx, -8, -46, 16, 30, 4);
+  ctx.fill();
+  // Tip
+  ctx.fillStyle = 'rgba(170, 120, 255, 1)';
+  roundedRect(ctx, -10, -50, 20, 8, 3);
+  ctx.fill();
+  ctx.restore();
+
+  // Loaded emoji
+  if (currentEmoji) drawEmojiBall(SHOOTER_X, SHOOTER_Y, currentEmoji, 0.95);
+
+  // Next preview to the left
+  ctx.save();
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.fillText('NEXT', SHOOTER_X - 78, SHOOTER_Y - 8);
+  ctx.restore();
+  if (nextEmoji) drawEmojiBall(SHOOTER_X - 78, SHOOTER_Y + 16, nextEmoji, 0.6);
+}
+
+function drawProjectiles() {
+  for (const p of projectiles) {
+    // Trail
+    for (let i = 0; i < p.trail.length; i++) {
+      const t = p.trail[i];
+      const f = i / p.trail.length;
+      ctx.fillStyle = `rgba(255, 255, 255, ${f * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, f * BALL_RADIUS * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawEmojiBall(p.x, p.y, p.emoji, 0.9);
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    if (p.type === 'emoji') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation || 0);
+      ctx.font = `${p.size}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.emoji, 0, 0);
+    } else if (p.type === 'spark') {
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === 'ring') {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3 * p.life;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawFloaters() {
+  for (const f of floaters) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+    ctx.font = `bold ${f.size}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = f.color;
+    ctx.shadowColor = f.color;
+    ctx.shadowBlur = 14;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.restore();
+  }
+}
+
+function drawBottomHud() {
+  // Speed bar
+  const x = CANVAS_W - 220, y = CANVAS_H - 20;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+  roundedRect(ctx, x, y, 200, 8, 4);
+  ctx.fill();
+  const frac = Math.max(0, Math.min(1, (speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED)));
+  const r = Math.floor(140 + frac * 115);
+  const g = Math.floor(140 - frac * 100);
+  ctx.fillStyle = `rgb(${r}, ${g}, 255)`;
+  ctx.shadowColor = ctx.fillStyle;
+  ctx.shadowBlur = 8;
+  roundedRect(ctx, x, y, 200 * frac, 8, 4);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('SPEED', CANVAS_W - 16, y - 6);
+  ctx.restore();
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function hexAlpha(hex, alpha) {
+  const m = hex.replace('#', '').match(/.{2}/g);
+  if (!m) return hex;
+  const [r, g, b] = m.map(c => parseInt(c, 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+function roundedRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+// ============================================================
+// INPUT
+// ============================================================
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / rect.width;
+  const sy = canvas.height / rect.height;
+  const cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  const cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+  return { x: (cx - rect.left) * sx, y: (cy - rect.top) * sy };
+}
+
+canvas.addEventListener('mousemove', e => {
+  const c = getCanvasCoords(e);
+  mouseX = c.x; mouseY = c.y;
+});
+canvas.addEventListener('mousedown', () => {
+  if (state === 'playing') shootProjectile();
+});
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const c = getCanvasCoords(e);
+  mouseX = c.x; mouseY = c.y;
+}, { passive: false });
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const c = getCanvasCoords(e);
+  mouseX = c.x; mouseY = c.y;
+  if (state === 'playing') shootProjectile();
+}, { passive: false });
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (state === 'playing') pauseGame();
+    else if (state === 'paused') resumeGame();
+  } else if (e.code === 'KeyM') {
+    toggleMute();
+  }
+});
+
+// ============================================================
+// UI
+// ============================================================
+const startScreen    = document.getElementById('startScreen');
+const pauseScreen    = document.getElementById('pauseScreen');
+const gameOverScreen = document.getElementById('gameOverScreen');
+const scoreEl        = document.getElementById('score');
+const comboEl        = document.getElementById('combo');
+const finalScoreEl   = document.getElementById('finalScore');
+const bestScoreEl    = document.getElementById('bestScore');
+const muteBtn        = document.getElementById('muteBtn');
+
+function updateHUD() {
+  scoreEl.textContent = `Score: ${score.toLocaleString()}`;
+  if (comboTimer > 0 && displayCombo >= 2) {
+    comboEl.textContent = `${displayCombo}× COMBO`;
+    comboEl.classList.add('show');
+  } else {
+    comboEl.classList.remove('show');
+  }
+}
+
+function startGame() {
+  chain = [];
+  projectiles = [];
+  particles = [];
+  floaters = [];
+  scheduledChecks = [];
+  score = 0;
+  combo = 0;
+  displayCombo = 0;
+  comboTimer = 0;
+  speed = BASE_SPEED;
+  spawnTimer = 0;
+  gameTime = 0;
+  shotCooldown = 0;
+  shakeTime = 0;
+  currentEmoji = randomShooterEmoji();
+  nextEmoji = randomShooterEmoji();
+  state = 'playing';
+  startScreen.hidden = true;
+  pauseScreen.hidden = true;
+  gameOverScreen.hidden = true;
+  updateHUD();
+}
+function pauseGame() {
+  if (state !== 'playing') return;
+  state = 'paused';
+  pauseScreen.hidden = false;
+}
+function resumeGame() {
+  if (state !== 'paused') return;
+  state = 'playing';
+  pauseScreen.hidden = true;
+}
+function endGame() {
+  if (state !== 'playing') return;
+  state = 'gameover';
+  if (score > bestScore) {
+    bestScore = score;
+    try { localStorage.setItem('emojiZumaBest', String(bestScore)); } catch (e) {}
+  }
+  finalScoreEl.textContent = score.toLocaleString();
+  bestScoreEl.textContent = bestScore.toLocaleString();
+  gameOverScreen.hidden = false;
+  playOver();
+}
+function toggleMute() {
+  muted = !muted;
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  ensureAudio();
+  playClick();
+  startGame();
+});
+document.getElementById('resumeBtn').addEventListener('click', () => {
+  playClick();
+  resumeGame();
+});
+document.getElementById('restartBtn').addEventListener('click', () => {
+  playClick();
+  startGame();
+});
+document.getElementById('pauseBtn').addEventListener('click', () => {
+  if (state === 'playing') pauseGame();
+  else if (state === 'paused') resumeGame();
+});
+muteBtn.addEventListener('click', () => {
+  ensureAudio();
+  toggleMute();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+path = buildPath(PATH_POINTS);
+currentEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+nextEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+
+// ============================================================
+// GAME LOOP — requestAnimationFrame with delta-time normalization
+// ============================================================
+let lastTime = 0;
+function loop(time) {
+  // Normalize dt to "frames at 60fps" so motion is the same on any monitor.
+  const dt = lastTime ? Math.min(2.5, (time - lastTime) / 16.6667) : 1;
+  lastTime = time;
+  if (state === 'playing') update(dt);
+  render();
+  if (state === 'playing') updateHUD();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
